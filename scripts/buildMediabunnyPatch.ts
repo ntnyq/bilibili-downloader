@@ -38,7 +38,7 @@ if (
   throw new Error('Output must be outside the source package')
 }
 
-z.object({ name: z.literal('mediabunny'), version: z.literal('1.62.1') }).parse(
+z.object({ name: z.literal('mediabunny'), version: z.literal('1.66.7') }).parse(
   JSON.parse(await readFile(join(source, 'package.json'), 'utf8')),
 )
 // Never write into the installed package or an existing pnpm patch workspace.
@@ -191,5 +191,5 @@ for (const platform of ['browser', 'node']) {
 const version = await exec(esbuild, ['--version'])
 
 console.info(
-  `Rebuilt mediabunny@1.62.1 with TypeScript ${ts.version} and esbuild ${version.stdout.trim()} in ${output}`,
+  `Rebuilt mediabunny@1.66.7 with TypeScript ${ts.version} and esbuild ${version.stdout.trim()} in ${output}`,
 )

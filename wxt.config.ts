@@ -123,8 +123,8 @@ export default defineConfig({
 
   vite() {
     return {
-      css: {
-        devSourcemap: true,
+      dev: {
+        sourcemap: { css: true },
       },
 
       optimizeDeps: {

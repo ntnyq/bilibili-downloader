@@ -70,7 +70,7 @@ test('patch rebuild regenerates ESM, declarations and both CommonJS bundles from
 
   const declarations = await readFile(join(first, artifacts[1]!), 'utf8')
 
-  assert.match(declarations, /_fragmentSampleStore/)
+  assert.match(declarations, /_fragmentSampleStore\?: IsobmffSampleStore/)
   context.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 0, 1) })
   const expected = await generateStoredSamples(
     undefined,
@@ -121,7 +121,7 @@ test('patch rebuild refuses unsafe destinations, unsupported versions and invali
     join(source, 'package.json'),
     JSON.stringify({ name: 'mediabunny', version: '0.0.0' }),
   )
-  await assert.rejects(run(join(directory, 'wrong-version')), /1\.62\.1/)
+  await assert.rejects(run(join(directory, 'wrong-version')), /1\.66\.7/)
   await writeFile(join(source, 'package.json'), metadata)
   await appendFile(
     join(source, 'src/output-format.ts'),

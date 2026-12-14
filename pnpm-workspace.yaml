@@ -4,12 +4,11 @@ overrides:
   esbuild: ^0.28.2
 
 patchedDependencies:
-  mediabunny@1.62.1: patches/mediabunny@1.62.1.patch
+  mediabunny@1.66.7: patches/mediabunny@1.66.7.patch
 
 allowBuilds:
   esbuild: true
   sharp: true
-  spawn-sync: true
   unrs-resolver: true
 
 ignoreWorkspaceRootCheck: true

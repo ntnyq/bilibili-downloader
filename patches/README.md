@@ -1,6 +1,6 @@
 # Media patches
 
-## mediabunny@1.62.1
+## mediabunny@1.66.7
 
 ### Rebuilding maintained artifacts
 
@@ -33,8 +33,10 @@ it does not typecheck every unchanged upstream implementation against newer
 Node/TypeScript typings. Any additional maintained source must be added to the
 script's input list and regression coverage.
 
-TypeScript comes from the root dependency and esbuild from the existing `tsx`
-dependency; `pnpm-lock.yaml` fixes their versions, which the script also prints.
+The generator, vue-tsc and ESLint use the TypeScript 6 compiler API through
+`@typescript/typescript6`, aliased as `typescript`. The `typescript7` alias
+provides the native `tsc` CLI for the documentation. The generator uses esbuild
+from the existing `tsx` dependency. The lockfile fixes both generator tool versions.
 The generator targets the POSIX environments used for development and CI.
 Identical inputs and locked tools produce identical maintained artifacts across
 output directories. This does not promise byte-for-byte reproduction of the
@@ -57,7 +59,7 @@ follows. `pnpm patch` prepares an editable package with the existing patch
 applied; edit only the source inputs above before rebuilding:
 
 ```sh
-pnpm patch mediabunny@1.62.1 --edit-dir output/mediabunny-edit
+pnpm patch mediabunny@1.66.7 --edit-dir output/mediabunny-edit
 pnpm patch:media:build output/mediabunny-edit output/mediabunny-rebuilt
 cp -R output/mediabunny-rebuilt/dist/. output/mediabunny-edit/dist/
 pnpm patch-commit output/mediabunny-edit
@@ -94,9 +96,8 @@ handles before reporting completion; download completion, failure or cancellatio
 removes the entire directory. Worker termination may briefly leave native OPFS
 locks, so cleanup retries transient lock errors. The store preserves the first
 I/O error, closes every opened handle, and supports partial reads/writes. The
-application always supplies an index store. Upstream callers without the option keep
-the earlier compatibility path, retaining only each fragment's sample prefix
-through its first sync sample; that path still grows with fragment count.
+application always supplies an index store. Without the option, the upstream muxer retains one TFRA entry per indexed
+fragment per track. Memory usage in that path grows with fragment count.
 
 The patch retains `_fragmentMediaStore` as a compatibility option. As samples enter the
 interleaved current fragment, their media bytes are appended to a per-track
@@ -155,7 +156,7 @@ source caches retain separate costs. Input moof sample paging is described below
 No whole-task memory or process-peak cap is promised. The no-store compatibility
 path and progressive FFmpeg path remain unchanged.
 
-The patch also fixes `trun` flag compression: first-sample-only flags are valid
+Upstream now handles `trun` flag compression: first-sample-only flags are valid
 only when every later sample has identical flags. Fragments containing multiple
 keyframes must write per-sample flags or seeking can miss intermediate keyframes.
 
