@@ -12,6 +12,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+from textwrap import dedent
 import unittest
 from unittest.mock import patch
 import urllib.error
@@ -260,6 +261,67 @@ class InstallerTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 installer.windows_launcher([path])
         self.assertIn('AppData', str(installer.manifest_directory('chrome', 'win32', Path('/home'))))
+
+    @unittest.skipUnless(sys.platform == 'win32', 'Requires Windows cmd.exe')
+    def test_windows_launcher_runs_installed_host_and_forwards_arguments(self):
+        with tempfile.TemporaryDirectory(prefix='本地 助手 ') as temporary:
+            root = Path(temporary)
+            install_dir = root / 'native'
+            output_dir = root / '下载 文件'
+            args = argparse.Namespace(browser='chrome', extension_id='a' * 32,
+                                      install_dir=str(install_dir),
+                                      manifest_dir=str(root / 'manifests'),
+                                      output_dir=str(output_dir), ffmpeg=sys.executable)
+            manifest = installer.install(args, register=False)
+            launcher = json.loads(manifest.read_bytes())['path']
+
+            # Replace the download step in the installed copy to avoid network and FFmpeg.
+            with (install_dir / 'native-downloader.py').open('a', encoding='utf-8') as downloader:
+                downloader.write(dedent('''
+
+                    def run_task(manifest, output_dir, cache_dir, ffmpeg, **callbacks):
+                        invocation = {
+                            'arguments': sys.argv[1:], 'outputDir': output_dir,
+                            'cacheDir': cache_dir, 'ffmpeg': ffmpeg,
+                        }
+                        record = Path(output_dir, 'invocation.json')
+                        record.write_text(json.dumps(invocation), encoding='utf-8')
+                        return Path(output_dir, manifest['filename'])
+                '''))
+
+            arguments = [f'chrome-extension://{args.extension_id}/', '--parent-window=0', '额外 参数']
+            command = ' '.join(f'"{value}"' for value in [launcher, *arguments])
+            cmd = os.environ['COMSPEC']
+            read_fd, write_fd = os.pipe()
+            # Keep stdin open until the host exits. It treats EOF as cancellation.
+            with (os.fdopen(read_fd, 'rb') as source,
+                  os.fdopen(write_fd, 'wb') as sender,
+                  tempfile.TemporaryFile() as stdout,
+                  tempfile.TemporaryFile() as stderr):
+                message = request()
+                host.write_message(sender, message)
+                process = subprocess.run(
+                    f'"{cmd}" /d /s /v:off /c "{command}"', executable=cmd,
+                    stdin=source, stdout=stdout, stderr=stderr, timeout=15,
+                    creationflags=subprocess.CREATE_NEW_CONSOLE,
+                )
+                stderr.seek(0)
+                self.assertEqual(process.returncode, 0, stderr.read().decode('utf-8', 'replace'))
+                stdout.seek(0)
+                identity = {'version': 1, 'requestId': REQUEST_ID}
+                self.assertEqual(host.read_message(stdout), {**identity, 'type': 'started'})
+                self.assertEqual(host.read_message(stdout), {
+                    **identity, 'type': 'completed', 'quality': message['manifest']['quality'],
+                    'filename': str(output_dir.resolve() / message['manifest']['filename']),
+                })
+                self.assertIsNone(host.read_message(stdout))
+
+            self.assertEqual(json.loads((output_dir / 'invocation.json').read_bytes()), {
+                'arguments': ['--config', str(install_dir / 'config-chrome.json'), *arguments],
+                'outputDir': str(output_dir.resolve()),
+                'cacheDir': str(output_dir.resolve() / '.bilibili-cache'),
+                'ffmpeg': str(Path(sys.executable).resolve()),
+            })
 
     def test_interrupted_install_write_preserves_existing_file(self):
         with tempfile.TemporaryDirectory() as temporary:

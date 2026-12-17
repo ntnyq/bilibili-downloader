@@ -30,3 +30,13 @@ jobs:
       - run: pnpm run build:firefox
       - run: pnpm run lint
       - run: pnpm run typecheck
+
+  native-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+
+      - run: python -m unittest discover -s tests/native -p '*_test.py'
